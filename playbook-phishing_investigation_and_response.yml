@@ -1,0 +1,579 @@
+id: Phishing Investigation and Response
+version: -1
+name: Phishing Investigation and Response
+description: Comprehensive phishing investigation and response playbook with email analysis, indicator enrichment, detonation, remediation, and case closure.
+starttaskid: "0"
+tags:
+  - Phishing
+  - Investigation
+  - Email Security
+  - Remediation
+fromversion: "6.10.0"
+inputs:
+  - key: incident_type
+    value:
+      simple: Phishing
+    required: false
+    description: Incident type filter
+  - key: soc_tier1_group
+    value:
+      simple: SOC
+    required: false
+    description: SOC Tier 1 group for assignment
+  - key: approval_required
+    value:
+      simple: "true"
+    required: false
+    description: Require analyst approval for remediation
+outputs:
+  - contextPath: PhishingInvestigation.Verdict
+    description: Final phishing verdict (Benign, Spam, Suspicious, Malicious, Simulation, Unknown)
+    type: string
+  - contextPath: PhishingInvestigation.Summary
+    description: Investigation summary and findings
+    type: string
+  - contextPath: PhishingInvestigation.RemediationApplied
+    description: List of remediation actions taken
+    type: array
+tasks:
+  "0":
+    id: "0"
+    taskid: 11111111-1111-1111-1111-111111111111
+    type: start
+    task:
+      id: 11111111-1111-1111-1111-111111111111
+      version: -1
+      name: Start Phishing Investigation
+      type: start
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+        - "1"
+    view: |-
+      {"position": {"x": 450, "y": 50}}
+  "1":
+    id: "1"
+    taskid: 22222222-2222-2222-2222-222222222222
+    type: regular
+    task:
+      id: 22222222-2222-2222-2222-222222222222
+      version: -1
+      name: Assign Incident to SOC Tier 1
+      script: Builtin|||setOwner
+      type: regular
+      iscommand: true
+      brand: Builtin
+    nexttasks:
+      '#none#':
+        - "2"
+    scriptarguments:
+      owner:
+        simple: "${inputs.soc_tier1_group}"
+    view: |-
+      {"position": {"x": 450, "y": 200}}
+  "2":
+    id: "2"
+    taskid: 33333333-3333-3333-3333-333333333333
+    type: regular
+    task:
+      id: 33333333-3333-3333-3333-333333333333
+      version: -1
+      name: Check for Duplicate Incidents
+      scriptName: FindDuplicates
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+        - "3"
+    scriptarguments:
+      filter:
+        simple: "emailmessageid=${incident.emailmessageid} OR fromemailaddress=${incident.fromemailaddress} OR emailsubject=${incident.emailsubject}"
+    view: |-
+      {"position": {"x": 450, "y": 350}}
+  "3":
+    id: "3"
+    taskid: 44444444-4444-4444-4444-444444444444
+    type: playbook
+    task:
+      id: 44444444-4444-4444-4444-444444444444
+      version: -1
+      name: Process Email - Generic v2
+      playbookName: Process Email - Generic v2
+      type: playbook
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+        - "4"
+    separatecontext: true
+    scriptarguments:
+      email_body:
+        simple: "${incident.emailbody}"
+      email_from:
+        simple: "${incident.fromemailaddress}"
+      email_subject:
+        simple: "${incident.emailsubject}"
+    view: |-
+      {"position": {"x": 450, "y": 500}}
+  "4":
+    id: "4"
+    taskid: 55555555-5555-5555-5555-555555555555
+    type: regular
+    task:
+      id: 55555555-5555-5555-5555-555555555555
+      version: -1
+      name: Extract Indicators
+      scriptName: ExtractIndicators
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+        - "5"
+    scriptarguments:
+      text:
+        simple: "${incident.emailbody}"
+    view: |-
+      {"position": {"x": 450, "y": 650}}
+  "5":
+    id: "5"
+    taskid: 66666666-6666-6666-6666-666666666666
+    type: regular
+    task:
+      id: 66666666-6666-6666-6666-666666666666
+      version: -1
+      name: Check Email Authentication Headers
+      scriptName: CheckEmailAuthentication
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+        - "6"
+    scriptarguments:
+      email_headers:
+        simple: "${incident.emailheaders}"
+    view: |-
+      {"position": {"x": 450, "y": 800}}
+  "6":
+    id: "6"
+    taskid: 77777777-7777-7777-7777-777777777777
+    type: regular
+    task:
+      id: 77777777-7777-7777-7777-777777777777
+      version: -1
+      name: Enrich Indicators (URLs, Domains, IPs, Hashes)
+      scriptName: EnrichIndicators
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+        - "7"
+    scriptarguments:
+      indicators:
+        simple: "${Indicators}"
+    view: |-
+      {"position": {"x": 450, "y": 950}}
+  "7":
+    id: "7"
+    taskid: 88888888-8888-8888-8888-888888888888
+    type: condition
+    task:
+      id: 88888888-8888-8888-8888-888888888888
+      version: -1
+      name: Check for Suspicious URLs/Files
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      "yes":
+        - "8"
+      '#default#':
+        - "9"
+    conditions:
+      - label: "yes"
+        condition:
+          - - operator: isNotEmpty
+              left:
+                value:
+                  simple: "${URL}"
+                iscontext: true
+            - operator: isNotEmpty
+              left:
+                value:
+                  simple: "${File}"
+                iscontext: true
+    view: |-
+      {"position": {"x": 450, "y": 1100}}
+  "8":
+    id: "8"
+    taskid: 99999999-9999-9999-9999-999999999999
+    type: playbook
+    task:
+      id: 99999999-9999-9999-9999-999999999999
+      version: -1
+      name: Detonate URLs and Files
+      playbookName: Detonate URLs and Files - Generic
+      type: playbook
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+        - "9"
+    separatecontext: true
+    scriptarguments:
+      URL:
+        simple: "${URL.Data}"
+      File:
+        simple: "${File.MD5}"
+    view: |-
+      {"position": {"x": 250, "y": 1250}}
+  "9":
+    id: "9"
+    taskid: aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+    type: collection
+    task:
+      id: aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+      version: -1
+      name: Gather User Interaction Details
+      type: collection
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+        - "10"
+    message:
+      to:
+        simple: "${incident.reporter}"
+      subject:
+        simple: "Phishing Investigation - User Action Report Required"
+      body:
+        simple: "Did you click the link, open an attachment, or submit credentials? Please respond to help with our investigation."
+      methods:
+        - email
+      replyoptions:
+        - "Clicked Link"
+        - "Opened Attachment"
+        - "Submitted Credentials"
+        - "None of the Above"
+    form:
+      title: Phishing Interaction Report
+      questions:
+        - id: "0"
+          label: "Did you click any suspicious links?"
+          required: false
+          type: singleSelect
+          options:
+            - "Yes"
+            - "No"
+            - "Unsure"
+        - id: "1"
+          label: "Did you open any attachments?"
+          required: false
+          type: singleSelect
+          options:
+            - "Yes"
+            - "No"
+            - "Unsure"
+        - id: "2"
+          label: "Did you submit any credentials or sensitive info?"
+          required: false
+          type: singleSelect
+          options:
+            - "Yes"
+            - "No"
+            - "Unsure"
+    view: |-
+      {"position": {"x": 650, "y": 1250}}
+  "10":
+    id: "10"
+    taskid: bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb
+    type: regular
+    task:
+      id: bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb
+      version: -1
+      name: Search for Similar Emails Across Mailboxes
+      scriptName: SearchEmailsGeneric
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+        - "11"
+    scriptarguments:
+      sender:
+        simple: "${incident.fromemailaddress}"
+      subject_contains:
+        simple: "${incident.emailsubject}"
+    view: |-
+      {"position": {"x": 450, "y": 1400}}
+  "11":
+    id: "11"
+    taskid: cccccccc-cccc-cccc-cccc-cccccccccccc
+    type: regular
+    task:
+      id: cccccccc-cccc-cccc-cccc-cccccccccccc
+      version: -1
+      name: Calculate Final Verdict
+      scriptName: CalculatePhishingVerdict
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      Benign:
+        - "18"
+      Spam:
+        - "18"
+      Suspicious:
+        - "12"
+      Malicious:
+        - "12"
+      Simulation:
+        - "19"
+      Unknown:
+        - "18"
+    scriptarguments:
+      url_verdict:
+        simple: "${DBotScore.Score}"
+      file_verdict:
+        simple: "${WildFire.Verdicts.Verdict}"
+      auth_check:
+        simple: "${AuthenticationResult}"
+    view: |-
+      {"position": {"x": 450, "y": 1550}}
+  "12":
+    id: "12"
+    taskid: dddddddd-dddd-dddd-dddd-dddddddddddd
+    type: collection
+    task:
+      id: dddddddd-dddd-dddd-dddd-dddddddddddd
+      version: -1
+      name: Request Analyst Approval for Remediation
+      type: collection
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+        - "13"
+    message:
+      to:
+        simple: "${incident.owner}"
+      subject:
+        simple: "Phishing Alert - Remediation Approval Required"
+      body:
+        simple: "Malicious or suspicious phishing detected. Approve remediation: delete emails, block indicators, reset credentials, isolate endpoints?"
+      methods:
+        - email
+      replyoptions:
+        - "Approve All"
+        - "Approve Selective"
+        - "Deny"
+    form:
+      title: Remediation Approval Gate
+      questions:
+        - id: "0"
+          label: "Approve email deletion?"
+          required: true
+          type: singleSelect
+          options:
+            - "Yes"
+            - "No"
+        - id: "1"
+          label: "Approve indicator blocking?"
+          required: true
+          type: singleSelect
+          options:
+            - "Yes"
+            - "No"
+        - id: "2"
+          label: "Approve credential reset?"
+          required: true
+          type: singleSelect
+          options:
+            - "Yes"
+            - "No"
+        - id: "3"
+          label: "Approve endpoint isolation?"
+          required: true
+          type: singleSelect
+          options:
+            - "Yes"
+            - "No"
+    view: |-
+      {"position": {"x": 250, "y": 1700}}
+  "13":
+    id: "13"
+    taskid: eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee
+    type: condition
+    task:
+      id: eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee
+      version: -1
+      name: Check Approval Status
+      type: condition
+      iscommand: false
+      brand: ""
+    nexttasks:
+      approved:
+        - "14"
+      '#default#':
+        - "18"
+    conditions:
+      - label: approved
+        condition:
+          - - operator: isEqualString
+              left:
+                value:
+                  simple: "${approved_email_deletion}"
+                iscontext: true
+              right:
+                value:
+                  simple: "Yes"
+    view: |-
+      {"position": {"x": 250, "y": 1850}}
+  "14":
+    id: "14"
+    taskid: ffffffff-ffff-ffff-ffff-ffffffffffff
+    type: regular
+    task:
+      id: ffffffff-ffff-ffff-ffff-ffffffffffff
+      version: -1
+      name: Execute Remediation Actions
+      scriptName: ExecuteRemediationActions
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+        - "15"
+    scriptarguments:
+      delete_emails:
+        simple: "true"
+      block_indicators:
+        simple: "true"
+      reset_credentials:
+        simple: "${submitted_credentials}"
+      isolate_endpoint:
+        simple: "${malware_detected}"
+    view: |-
+      {"position": {"x": 250, "y": 2000}}
+  "15":
+    id: "15"
+    taskid: 10101010-1010-1010-1010-101010101010
+    type: regular
+    task:
+      id: 10101010-1010-1010-1010-101010101010
+      version: -1
+      name: Create ITSM Ticket
+      script: ServiceNow CMDB|||servicenow-create-ticket
+      type: regular
+      iscommand: true
+      brand: ServiceNow CMDB
+    nexttasks:
+      '#none#':
+        - "16"
+    scriptarguments:
+      short_description:
+        simple: "Phishing Incident - ${incident.name}"
+      description:
+        simple: "Investigation complete. Remediation actions applied: email deletion, indicator blocking, credential reset as approved."
+    view: |-
+      {"position": {"x": 250, "y": 2150}}
+  "16":
+    id: "16"
+    taskid: 11111111-1111-1111-1111-111111111112
+    type: regular
+    task:
+      id: 11111111-1111-1111-1111-111111111112
+      version: -1
+      name: Notify Reporter of Final Verdict
+      script: Builtin|||setIncident
+      type: regular
+      iscommand: true
+      brand: Builtin
+    nexttasks:
+      '#none#':
+        - "17"
+    scriptarguments:
+      details:
+        simple: "Phishing investigation complete. Final verdict: ${PhishingInvestigation.Verdict}. Remediation actions: ${PhishingInvestigation.RemediationApplied}. ITSM ticket created. Thank you for reporting."
+    view: |-
+      {"position": {"x": 250, "y": 2300}}
+  "17":
+    id: "17"
+    taskid: 11111111-1111-1111-1111-111111111113
+    type: regular
+    task:
+      id: 11111111-1111-1111-1111-111111111113
+      version: -1
+      name: Generate Investigation Summary
+      scriptName: GeneratePhishingSummary
+      type: regular
+      iscommand: false
+      brand: ""
+    nexttasks:
+      '#none#':
+        - "19"
+    view: |-
+      {"position": {"x": 250, "y": 2450}}
+  "18":
+    id: "18"
+    taskid: 11111111-1111-1111-1111-111111111114
+    type: regular
+    task:
+      id: 11111111-1111-1111-1111-111111111114
+      version: -1
+      name: No Remediation Required - Close Incident
+      script: Builtin|||setIncident
+      type: regular
+      iscommand: true
+      brand: Builtin
+    nexttasks:
+      '#none#':
+        - "19"
+    scriptarguments:
+      details:
+        simple: "Phishing investigation complete. Final verdict: ${PhishingInvestigation.Verdict}. No malicious indicators detected or remediation denied. Incident closed."
+    view: |-
+      {"position": {"x": 650, "y": 2300}}
+  "19":
+    id: "19"
+    taskid: 11111111-1111-1111-1111-111111111115
+    type: regular
+    task:
+      id: 11111111-1111-1111-1111-111111111115
+      version: -1
+      name: Close Incident
+      script: Builtin|||closeInvestigation
+      type: regular
+      iscommand: true
+      brand: Builtin
+    nexttasks: {}
+    scriptarguments:
+      closeReason:
+        simple: "${PhishingInvestigation.Verdict}"
+      closeNotes:
+        simple: "${PhishingInvestigation.Summary}"
+    view: |-
+      {"position": {"x": 450, "y": 2600}}
+view: |-
+  {
+    "linkLabelsPosition": {
+      "7_8_yes": 0.35,
+      "7_9_#default#": 0.65,
+      "11_12_Malicious": 0.3,
+      "11_18_Benign": 0.7,
+      "13_14_approved": 0.35,
+      "13_18_#default#": 0.65
+    },
+    "paper": {
+      "dimensions": {
+        "height": 2750,
+        "width": 1000,
+        "x": 0,
+        "y": 50
+      }
+    }
+  }
